@@ -1,0 +1,10 @@
+PASS Price forgery rejected; six parallel checkout replays create one order; changed details rejected
+PASS Auth, admin RBAC, public tracking redaction, foreign-origin mutation, unsigned webhook and unavailable payments
+PASS Authenticated cancellation restores stock once
+PASS Ten simultaneous orders against three units: 3 accepted, 7 rejected, no oversell
+PASS Admin invalid fulfillment transition rejected; valid shipment allowed
+PASS 50 concurrent catalog requests: p50 81 ms, p95 147 ms; local only
+PASS Private operational metrics
+PASS database readiness
+TOTAL ORDERS 4
+PASS clean-stop isolated MongoDB snapshot restored: 50 products, 4 orders, cancelled state preserved

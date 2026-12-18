@@ -1,0 +1,7 @@
+Local isolated backend smoke (no database configured at test endpoint):
+GET /api/v1/health: 200
+GET /api/v1/ready: 503 (expected: disconnected)
+GET /api/v1/orders unauthenticated: 401
+POST /api/v1/orders/quote foreign Origin: 403
+POST /api/v1/orders/webhook unsigned: 401
+No order created, no payment or email sent.

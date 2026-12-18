@@ -1,0 +1,24 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> machobeast-frontend@1.0.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1744 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.16 kB │ gzip:   0.61 kB
+dist/assets/index-uqct38Cl.css               75.82 kB │ gzip:  12.28 kB
+dist/assets/ProfilePage-Pw4ZKE8X.js           6.79 kB │ gzip:   1.72 kB
+dist/assets/BrandsPage-DNpZpNqm.js           14.39 kB │ gzip:   4.12 kB
+dist/assets/OrdersPage-BS5vjpjb.js           15.52 kB │ gzip:   4.48 kB
+dist/assets/CheckoutPage-D7URvBmG.js         24.26 kB │ gzip:   5.96 kB
+dist/assets/AdminDashboardPage-BGFZrBTL.js   78.81 kB │ gzip:  17.58 kB
+dist/assets/index-KLXIu1L2.js               593.87 kB │ gzip: 170.41 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.55s

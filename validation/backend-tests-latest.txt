@@ -1,0 +1,25 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> machobeast-backend@1.0.0 test
+> node --test
+
+✔ reproduces ₹499 cart → ₹569 checkout (1.846667ms)
+✔ free shipping at threshold and priority surcharge (0.225199ms)
+✔ coupon thresholds; client/server parity (1.781073ms)
+✔ integer paise calculations (0.200262ms)
+✔ reject invalid Indian shipping address (0.794607ms)
+✔ accept normalized address (0.480984ms)
+✔ server ignores forged price and checks stock, variant, quantity and coupon (1.703566ms)
+✔ stock race fails closed (0.407845ms)
+✔ verified-account OTP replay never issues JWT (0.79612ms)
+✔ private metrics reject missing and short tokens (0.997733ms)
+✔ ignore spoofed forwarding headers at authentication limiter (0.204568ms)
+✔ provider capture rejects wrong amount, currency, order, and uncaptured payment (0.418361ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 730.926392
