@@ -9,7 +9,8 @@ import {
   trackOrder,
   cancelMyOrder,
   getAdminDashboardStats,
-  updateOrderStatusAndTracking
+  updateOrderStatusAndTracking,
+  reconcileStaleOrders
 } from '../controllers/order.controller.js';
 import { protect, optionalProtect, admin } from '../middlewares/auth.middleware.js';
 
@@ -30,6 +31,7 @@ router.patch('/:id/cancel', protect, cancelMyOrder);
 
 // Admin-only routes
 router.get('/admin/stats', protect, admin, getAdminDashboardStats);
+router.post('/admin/reconcile', protect, admin, reconcileStaleOrders);
 router.patch('/:id/status', protect, admin, updateOrderStatusAndTracking);
 router.put('/:id/status', protect, admin, updateOrderStatusAndTracking);
 router.get('/', protect, admin, getAllOrders);

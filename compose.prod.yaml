@@ -1,0 +1,73 @@
+name: machobeast-prod
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--setParameter", "diagnosticDataCollectionEnabled=false"]
+    volumes:
+      - mongo-prod-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { if (db.hello().isWritablePrimary) quit(0); try { rs.status() } catch(e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }; quit(1) } catch(e) { quit(1) }"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '5000'
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:4173}
+      SERVER_URL: ${SERVER_URL:-http://localhost:4173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:4173}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/machobeast_prod?replicaSet=rs0}
+      JWT_SECRET: ${PROD_JWT_SECRET:?Run START-MACHOBEAST-PROD.bat or set PROD_JWT_SECRET}
+      MONITORING_TOKEN: ${PROD_MONITORING_TOKEN:?Run START-MACHOBEAST-PROD.bat or set PROD_MONITORING_TOKEN}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      BLOCK_SUSPICIOUS_IP: ${BLOCK_SUSPICIOUS_IP:-false}
+      ENABLE_LIVE_ORDERS: ${ENABLE_LIVE_ORDERS:-true}
+      ENABLE_RECONCILE_WORKER: ${ENABLE_RECONCILE_WORKER:-true}
+      PENDING_ORDER_TTL_MINUTES: ${PENDING_ORDER_TTL_MINUTES:-30}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+        VITE_SITE_URL: ${VITE_SITE_URL:-}
+        VITE_SUPPORT_EMAIL: ${VITE_SUPPORT_EMAIL:-}
+        VITE_COMPANY_NAME: ${VITE_COMPANY_NAME:-}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mongo-prod-data:

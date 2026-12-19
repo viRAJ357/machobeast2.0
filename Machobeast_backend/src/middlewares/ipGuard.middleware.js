@@ -43,8 +43,8 @@ export const requireGenuineIp = async (req, res, next) => {
 
     const isProd = ENV.NODE_ENV === 'production';
 
-    // Reject spoofed/private IPs in production environments
-    if (isProd && isPrivateOrLoopbackIp(ip)) {
+    // Reject spoofed/private IPs in public production unless explicitly allowed (e.g., local Docker/VPC)
+    if (isProd && ENV.BLOCK_SUSPICIOUS_IP !== 'false' && isPrivateOrLoopbackIp(ip)) {
       return next(new ApiError(403, 'Access denied: Invalid or private network IP detected.'));
     }
 

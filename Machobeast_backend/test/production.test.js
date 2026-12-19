@@ -56,3 +56,147 @@ test('provider capture rejects wrong amount, currency, order, and uncaptured pay
   assert.doesNotThrow(()=>assertCapturedPayment(order,valid));
   for(const patch of [{amount:1},{currency:'USD'},{order_id:'wrong'},{status:'authorized'},{id:null}])assert.throws(()=>assertCapturedPayment(order,{...valid,...patch}),/does not match/);
 });
+
+import { reconcilePendingOrders } from '../src/utils/reconcileOrders.js';
+
+test('variant-level stock checks and atomic positional reservation', async (t) => {
+  t.mock.method(Product, 'findOne', () => ({
+    session: async () => ({
+      _id: 'p2',
+      id: 'sku-var',
+      name: 'Whey',
+      image: 'img',
+      price: 2499,
+      stockQuantity: 10,
+      variants: [
+        { weight: '1 kg', flavor: 'Chocolate', price: 2499, stockQuantity: 2 },
+        { weight: '1 kg', flavor: 'Vanilla', price: 2499, stockQuantity: 8 },
+      ],
+    }),
+  }));
+  const okQuote = await buildQuote({
+    items: [{ id: 'sku-var', variant: '1 kg, Chocolate', quantity: 2 }],
+  });
+  assert.equal(okQuote.orderItems[0].variantStockTracked, true);
+  await assert.rejects(
+    buildQuote({ items: [{ id: 'sku-var', variant: '1 kg, Chocolate', quantity: 3 }] }),
+    /variant quantity unavailable/i
+  );
+
+  let capturedUpdate;
+  t.mock.method(Product, 'updateOne', async (filter, update, opts) => {
+    capturedUpdate = { filter, update, opts };
+    return { modifiedCount: 1 };
+  });
+  await reserveStock(okQuote.orderItems, null);
+  assert.equal(capturedUpdate.update.$inc['variants.$[v].stockQuantity'], -2);
+  assert.equal(capturedUpdate.opts.arrayFilters[0]['v.flavor'], 'Chocolate');
+});
+
+test('reconcilePendingOrders confirms captured, guards Creating/authorized, and expires uncaptured', async () => {
+  const now = Date.now();
+  const staleOrders = [
+    {
+      _id: 'o1',
+      orderId: 'MB-CAP',
+      totalAmount: 569,
+      stockReserved: true,
+      orderItems: [{ product: 'p1', quantity: 1, variant: '1 kg, Chocolate' }],
+      paymentResult: { status: 'AwaitingPayment', razorpayOrderId: 'rp_cap' },
+    },
+    {
+      _id: 'o2',
+      orderId: 'MB-CREATING',
+      totalAmount: 569,
+      stockReserved: true,
+      orderItems: [{ product: 'p1', quantity: 1 }],
+      paymentResult: { status: 'Creating' },
+    },
+    {
+      _id: 'o3',
+      orderId: 'MB-AUTH',
+      totalAmount: 569,
+      stockReserved: true,
+      orderItems: [{ product: 'p1', quantity: 1 }],
+      paymentResult: { status: 'AwaitingPayment', razorpayOrderId: 'rp_auth' },
+    },
+    {
+      _id: 'o4',
+      orderId: 'MB-EXP',
+      totalAmount: 569,
+      stockReserved: true,
+      orderItems: [{ product: 'p1', quantity: 2, variant: '1 kg, Chocolate' }],
+      paymentResult: { status: 'AwaitingPayment', razorpayOrderId: 'rp_exp' },
+    },
+  ];
+  const updates = [];
+  const stockUpdates = [];
+  const FakeOrder = {
+    find: () => ({ limit: () => ({ lean: async () => staleOrders }) }),
+    findOneAndUpdate: async (filter, update) => {
+      updates.push({ filter, update });
+      return staleOrders.find((o) => o._id === filter._id) || null;
+    },
+  };
+  const FakeProduct = {
+    updateOne: async (filter, update, opts) => {
+      stockUpdates.push({ filter, update, opts });
+      return { modifiedCount: 1 };
+    },
+  };
+  const fakeGateway = {
+    orders: {
+      fetchPayments: async (id) => {
+        if (id === 'rp_cap') return { items: [{ id: 'pay_1', order_id: 'rp_cap', amount: 56900, currency: 'INR', status: 'captured' }] };
+        if (id === 'rp_auth') return { items: [{ id: 'pay_2', order_id: 'rp_auth', amount: 56900, currency: 'INR', status: 'authorized' }] };
+        return { items: [] };
+      },
+    },
+  };
+  const fakeSession = async () => ({
+    withTransaction: async (fn) => fn(),
+    endSession: async () => {},
+  });
+
+  const result = await reconcilePendingOrders({
+    OrderModel: FakeOrder,
+    ProductModel: FakeProduct,
+    getGateway: () => fakeGateway,
+    startSession: fakeSession,
+    ttlMinutes: 30,
+    now,
+  });
+
+  assert.equal(result.checked, 4);
+  assert.equal(result.confirmed, 1);
+  assert.equal(result.expired, 1);
+  assert.equal(result.needsManualReview.length, 2);
+  assert.deepEqual(result.needsManualReview.map((x) => x.reason), ['interrupted_creating', 'authorized_not_captured']);
+  assert.equal(updates[0].update.$set.orderStatus, 'Confirmed');
+  assert.equal(updates[1].update.$set['paymentResult.status'], 'Expired');
+  assert.equal(stockUpdates[0].update.$inc.stockQuantity, 2);
+  assert.equal(stockUpdates[1].update.$inc['variants.$[v].stockQuantity'], 2);
+});
+
+import { requireGenuineIp } from '../src/middlewares/ipGuard.middleware.js';
+import { ENV } from '../src/config/env.js';
+
+test('requireGenuineIp enforces public IP in cloud prod and respects BLOCK_SUSPICIOUS_IP=false', async () => {
+  const prevEnv = ENV.NODE_ENV;
+  const prevBlock = ENV.BLOCK_SUSPICIOUS_IP;
+  try {
+    ENV.NODE_ENV = 'production';
+    ENV.BLOCK_SUSPICIOUS_IP = 'true';
+    let blockedErr;
+    await requireGenuineIp({ ip: '127.0.0.1', headers: {} }, {}, (e) => { blockedErr = e; });
+    assert.equal(blockedErr?.statusCode, 403);
+
+    ENV.BLOCK_SUSPICIOUS_IP = 'false';
+    let allowedErr = 'unset';
+    await requireGenuineIp({ ip: '127.0.0.1', headers: {} }, {}, (e) => { allowedErr = e; });
+    assert.equal(allowedErr, undefined);
+  } finally {
+    ENV.NODE_ENV = prevEnv;
+    ENV.BLOCK_SUSPICIOUS_IP = prevBlock;
+  }
+});

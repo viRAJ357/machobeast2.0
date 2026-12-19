@@ -1,6 +1,6 @@
 import express from 'express';
 import crypto from 'node:crypto';
-import { ENV } from '../config/env.js';
+import { ENV, getCookieSecurityOptions } from '../config/env.js';
 import passport from '../config/passport.js';
 import {
   registerUser,
@@ -52,13 +52,13 @@ for (const [provider,scope] of [['google',['profile','email']],['facebook',['ema
   const cookie='mb_oauth_'+provider;
   router.get('/'+provider,requireGenuineIp,(req,res,next)=>{
     const state=crypto.randomBytes(32).toString('hex');
-    res.cookie(cookie,state,{httpOnly:true,secure:ENV.NODE_ENV==='production',sameSite:'lax',maxAge:10*60*1000,path:'/api/v1/auth/'+provider+'/callback'});
+    res.cookie(cookie,state,{...getCookieSecurityOptions('lax'),maxAge:10*60*1000,path:'/api/v1/auth/'+provider+'/callback'});
     passport.authenticate(provider,{scope,state,session:false})(req,res,next);
   });
   router.get('/'+provider+'/callback',(req,res,next)=>{
     const state=req.query.state;
     const expected=req.cookies[cookie];
-    res.clearCookie(cookie,{httpOnly:true,secure:ENV.NODE_ENV==='production',sameSite:'lax',path:'/api/v1/auth/'+provider+'/callback'});
+    res.clearCookie(cookie,{...getCookieSecurityOptions('lax'),path:'/api/v1/auth/'+provider+'/callback'});
     if(typeof state!=='string' || !/^[a-f0-9]{64}$/.test(state) || typeof expected!=='string' || expected!==state) return res.redirect(ENV.CLIENT_URL+'/login?error=oauth_state');
     passport.authenticate(provider,{session:false,failureRedirect:ENV.CLIENT_URL+'/login?error=oauth_failed'})(req,res,next);
   },oAuthCallback);

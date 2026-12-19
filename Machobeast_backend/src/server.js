@@ -6,6 +6,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { ENV } from './config/env.js';
 import { observeRequest,monitoringSnapshot,isMonitoringAuthorized } from './utils/monitoring.js';
+import { reconcilePendingOrders } from './utils/reconcileOrders.js';
 import { Order } from './models/order.model.js';
 import { Product } from './models/product.model.js';
 import { User } from './models/user.model.js';
@@ -107,10 +108,22 @@ app.use(errorHandler);
 const PORT = ENV.PORT;
 
 // Start HTTP Server & Connect Database
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`[MachoBeast Backend] Server running in ${ENV.NODE_ENV} mode on port ${PORT}`);
-  connectDB().then(async()=>{await Promise.all([Order.init(),Product.init(),User.init(),Cart.init()]);initialized=true;}).catch((err) => {
+  connectDB().then(async()=>{
+    await Promise.all([Order.init(),Product.init(),User.init(),Cart.init()]);
+    initialized=true;
+    if (ENV.ENABLE_RECONCILE_WORKER) {
+      const runReconcile = () => reconcilePendingOrders().catch((err) => {
+        console.error('[MachoBeast Reconcile Warning]', err?.message || 'Reconciliation error');
+      });
+      setInterval(runReconcile, ENV.RECONCILE_INTERVAL_MS).unref();
+    }
+  }).catch((err) => {
     console.error('[MachoBeast DB Warning] Database or index initialization failed');
     if(ENV.NODE_ENV==='production') process.exit(1);
   });
 });
+server.requestTimeout = 30_000;
+server.headersTimeout = 35_000;
+server.keepAliveTimeout = 65_000;

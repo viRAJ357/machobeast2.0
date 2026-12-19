@@ -47,8 +47,6 @@ export const ProductDetailPage = () => {
     return allProducts.find((p) => p.id === id || p._id === id) || getProductById(id);
   }, [id, allProducts]);
 
-  const isOutOfStock = product?.inStock === false || (product?.stockQuantity !== undefined && product?.stockQuantity <= 0);
-
   // Active variant state
   const variants = useMemo(() => {
     if (product?.variants && product.variants.length > 0) {
@@ -67,6 +65,17 @@ export const ProductDetailPage = () => {
 
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const selectedVariant = variants[selectedVariantIndex] || variants[0];
+
+  const availableStock = useMemo(() => {
+    const prodStock = Number.isInteger(product?.stockQuantity) ? product.stockQuantity : null;
+    const varStock = Number.isInteger(selectedVariant?.stockQuantity) ? selectedVariant.stockQuantity : null;
+    if (prodStock !== null && varStock !== null) return Math.min(prodStock, varStock);
+    return varStock ?? prodStock;
+  }, [product, selectedVariant]);
+
+  const isOutOfStock =
+    product?.inStock === false ||
+    (availableStock !== null && availableStock <= 0);
 
   // Reset selected variant on product change
   useEffect(() => {
@@ -137,16 +146,17 @@ export const ProductDetailPage = () => {
   };
 
   const handleQuantityChange = (delta) => {
+    const maxAllowed = availableStock !== null ? Math.min(10, Math.max(1, availableStock)) : 10;
     setQuantity((prev) => {
       const next = prev + delta;
       if (next < 1) return 1;
-      if (next > 10) return 10;
+      if (next > maxAllowed) return maxAllowed;
       return next;
     });
   };
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product || isOutOfStock) return;
     addItem({
       id: product.id,
       name: product.name,
@@ -162,6 +172,7 @@ export const ProductDetailPage = () => {
   };
 
   const handleBuyNow = () => {
+    if (!product || isOutOfStock) return;
     handleAddToCart();
     navigate('/checkout');
   };

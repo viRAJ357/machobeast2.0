@@ -6,7 +6,15 @@ const variantSchema = new mongoose.Schema(
     flavor: { type: String, required: true },
     price: { type: Number, required: true, min: 0.01 },
     mrp: { type: Number, required: true },
-    unitPrice: { type: String }
+    unitPrice: { type: String },
+    stockQuantity: {
+      type: Number,
+      min: 0,
+      validate: {
+        validator: (v) => v === undefined || v === null || Number.isInteger(v),
+        message: 'Variant stockQuantity must be an integer'
+      }
+    }
   },
   { _id: false }
 );

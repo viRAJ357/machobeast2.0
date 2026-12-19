@@ -3,7 +3,7 @@ import { User } from '../models/user.model.js';
 import { generateToken } from '../utils/generateToken.js';
 import { ApiError } from '../utils/apiError.js';
 import { ApiResponse } from '../utils/apiResponse.js';
-import { ENV } from '../config/env.js';
+import { ENV, getCookieSecurityOptions } from '../config/env.js';
 import { validateGenuineEmail, getCanonicalEmail } from '../utils/emailValidator.js';
 import { sendOtpEmail } from '../utils/sendEmail.js';
 import { getClientIp } from '../middlewares/ipGuard.middleware.js';
@@ -48,9 +48,7 @@ const sendTokenResponse = (user, statusCode, res, message) => {
   const token = generateToken(user._id, user.role);
 
   res.cookie('token', token, {
-    httpOnly: true,
-    secure: ENV.NODE_ENV === 'production',
-    sameSite: ENV.NODE_ENV === 'production' ? 'none' : 'lax',
+    ...getCookieSecurityOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
   });
 
@@ -324,7 +322,7 @@ export const loginUser = async (req, res, next) => {
 export const logoutUser = async (req, res, next) => {
   try {
     res.cookie('token', '', {
-      httpOnly: true,
+      ...getCookieSecurityOptions(),
       expires: new Date(0)
     });
 

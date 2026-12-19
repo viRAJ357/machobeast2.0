@@ -6,7 +6,8 @@ import { Cart } from '../models/cart.model.js';
 import { Product } from '../models/product.model.js';
 import { ENV } from '../config/env.js';
 
-import { buildQuote, normalizeAddress, reserveStock } from '../utils/checkout.js';
+import { buildQuote, normalizeAddress, reserveStock, restoreStock } from '../utils/checkout.js';
+import { reconcilePendingOrders } from '../utils/reconcileOrders.js';
 import { ApiError } from '../utils/apiError.js';
 import { assertCapturedPayment } from '../utils/paymentValidation.js';
 
@@ -234,7 +235,7 @@ export const cancelMyOrder = async (req, res, next) => {
     try { await session.withTransaction(async()=>{
       const cancelled=await Order.findOneAndUpdate({_id:order._id,orderStatus:{$in:['Confirmed','Processing']},isPaid:false},{$set:{orderStatus:'Cancelled',stockReserved:false}},{session});
       if(!cancelled) throw new ApiError(409,'Order status changed');
-      if(cancelled.stockReserved) for(const item of cancelled.orderItems) await Product.updateOne({_id:item.product},{$inc:{stockQuantity:item.quantity}},{session});
+      if(cancelled.stockReserved) await restoreStock(cancelled.orderItems, session);
     }); } finally {await session.endSession();}
     order.orderStatus='Cancelled';
     order.stockReserved=false;
@@ -467,6 +468,24 @@ export const updateOrderStatusAndTracking = async (req, res, next) => {
       success: true,
       data: updated,
       message: 'Order status & tracking updated successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Reconcile stale pending Razorpay orders (Admin)
+// @route   POST /api/v1/orders/admin/reconcile
+// @access  Admin
+export const reconcileStaleOrders = async (req, res, next) => {
+  try {
+    const rawTtl = req.body?.ttlMinutes;
+    const ttlMinutes = rawTtl !== undefined ? Math.max(5, Math.min(1440, Number(rawTtl) || 30)) : ENV.PENDING_ORDER_TTL_MINUTES;
+    const summary = await reconcilePendingOrders({ ttlMinutes });
+    return res.status(200).json({
+      success: true,
+      data: summary,
+      message: 'Pending order reconciliation completed'
     });
   } catch (error) {
     next(error);

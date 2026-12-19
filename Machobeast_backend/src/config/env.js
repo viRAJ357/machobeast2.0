@@ -32,6 +32,24 @@ export const ENV = {
   SMTP_PASS: process.env.SMTP_PASS || '',
   SMTP_FROM: process.env.SMTP_FROM || '',
   BLOCK_SUSPICIOUS_IP: process.env.BLOCK_SUSPICIOUS_IP || 'true',
+  ENABLE_RECONCILE_WORKER: process.env.ENABLE_RECONCILE_WORKER === 'true',
+  PENDING_ORDER_TTL_MINUTES: Math.max(5, Number(process.env.PENDING_ORDER_TTL_MINUTES || 30)),
+  RECONCILE_INTERVAL_MS: Math.max(60_000, Number(process.env.RECONCILE_INTERVAL_MS || 15 * 60 * 1000)),
+};
+
+/**
+ * Returns cookie security flags: enforces Secure+SameSite=None when running
+ * in production over HTTPS origins, and falls back to Lax over local HTTP.
+ */
+export const getCookieSecurityOptions = (sameSiteWhenSecure = 'none') => {
+  const isHttps =
+    ENV.CLIENT_URL.startsWith('https://') || ENV.SERVER_URL.startsWith('https://');
+  const secure = ENV.NODE_ENV === 'production' && isHttps;
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: secure ? sameSiteWhenSecure : 'lax',
+  };
 };
 
 if (ENV.NODE_ENV === 'production') {

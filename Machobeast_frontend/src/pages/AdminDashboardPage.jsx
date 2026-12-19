@@ -186,6 +186,7 @@ export const AdminDashboardPage = () => {
   const [trackingForm, setTrackingForm] = useState({ courierPartner: 'Blue Dart Express', trackingNumber: '', markShipped: true });
   const [packingSlipOrder, setPackingSlipOrder] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState({});
+  const [reconcilingOrders, setReconcilingOrders] = useState(false);
 
   // ── Tab 3: Inventory State ────────────────────────────────────────────────
   const [stockFilter, setStockFilter] = useState('all');
@@ -236,6 +237,24 @@ export const AdminDashboardPage = () => {
       setOrdersError(err.message || 'Failed to load orders');
     } finally {
       setOrdersLoading(false);
+    }
+  };
+
+  const handleReconcilePendingOrders = async () => {
+    setReconcilingOrders(true);
+    try {
+      const res = await API.post('/orders/admin/reconcile', {});
+      const s = res?.data || {};
+      const reviewCount = Array.isArray(s.needsManualReview) ? s.needsManualReview.length : 0;
+      showToast(
+        `Reconciled: ${s.checked || 0} checked, ${s.confirmed || 0} confirmed, ${s.expired || 0} expired${reviewCount ? `, ${reviewCount} need manual review` : ''}`
+      );
+      await fetchOrders();
+      dispatch(fetchAdminStatsThunk());
+    } catch (err) {
+      showToast(err.message || 'Pending order reconciliation failed', 'error');
+    } finally {
+      setReconcilingOrders(false);
     }
   };
 
@@ -784,6 +803,7 @@ export const AdminDashboardPage = () => {
   const renderOrders = () => {
     const pipelineCounts = {
       all: allOrders.length,
+      Pending: allOrders.filter((o) => o.orderStatus === 'Pending').length,
       Confirmed: allOrders.filter((o) => (o.orderStatus || 'Confirmed') === 'Confirmed').length,
       Processing: allOrders.filter((o) => o.orderStatus === 'Processing').length,
       Shipped: allOrders.filter((o) => o.orderStatus === 'Shipped').length,
@@ -798,6 +818,7 @@ export const AdminDashboardPage = () => {
           <div className="flex gap-1.5 flex-wrap">
             {[
               { id: 'all', label: `All Orders (${pipelineCounts.all})` },
+              { id: 'Pending', label: `⏳ Pending Payment (${pipelineCounts.Pending})` },
               { id: 'Confirmed', label: `📥 New / Unfulfilled (${pipelineCounts.Confirmed})` },
               { id: 'Processing', label: `📦 Packing / Ready (${pipelineCounts.Processing})` },
               { id: 'Shipped', label: `🚚 In Transit (${pipelineCounts.Shipped})` },
@@ -818,13 +839,25 @@ export const AdminDashboardPage = () => {
             ))}
           </div>
 
-          <button
-            onClick={fetchOrders}
-            className="flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-amber-600 px-3 py-1.5 rounded-lg border border-gray-200 hover:border-amber-300 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${ordersLoading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleReconcilePendingOrders}
+              disabled={reconcilingOrders}
+              className="flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-200 transition-colors cursor-pointer disabled:opacity-50"
+              title="Verify stale Razorpay pending orders and release uncaptured stock"
+            >
+              <ShieldCheck className={`w-3.5 h-3.5 ${reconcilingOrders ? 'animate-pulse' : ''}`} />
+              {reconcilingOrders ? 'Reconciling…' : 'Reconcile Stale'}
+            </button>
+
+            <button
+              onClick={fetchOrders}
+              className="flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-amber-600 px-3 py-1.5 rounded-lg border border-gray-200 hover:border-amber-300 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${ordersLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Orders Table */}

@@ -15,22 +15,10 @@ const ProfilePage = lazy(()=>import('../pages/ProfilePage').then(m=>({default:m.
 const NotFoundPage = lazy(()=>import('../pages/NotFoundPage').then(m=>({default:m.NotFoundPage})));
 const UnauthorizedPage = lazy(()=>import('../pages/UnauthorizedPage').then(m=>({default:m.UnauthorizedPage})));
 const AdminDashboardPage = lazy(()=>import('../pages/AdminDashboardPage').then(m=>({default:m.AdminDashboardPage})));
+const InformationPage = lazy(()=>import('../pages/InformationPage').then(m=>({default:m.InformationPage})));
 import { ProtectedRoute } from './ProtectedRoute';
 
-const informationPages = {
-  about: ['About MachoBeast','Explore our sports nutrition catalog and product information.'],
-  science: ['Product quality','Check the manufacturer label, ingredients, batch and expiry. Independent certification is not implied.'],
-  press: ['Press releases','No verified press release is published here yet.'],
-  affiliate: ['Affiliate programme','Programme terms and enrollment are not yet published.'],
-  fulfillment: ['Fulfilment','Shipping charges appear at checkout; dispatch and tracking details are provided when available.'],
-  advertise: ['Advertising','Advertising enquiry details are not yet published.'],
-  help: ['Help & customer service','Use your Orders page for tracking and eligible cancellations. Support contact details must be confirmed by MachoBeast before launch.'],
-  recalls: ['Recalls and safety alerts','No verified recall information is available in this portal. Check manufacturer and official notices.'],
-  protection: ['Purchase protection','Check your order status and confirmed return/refund terms before purchasing.'],
-  conditions: ['Conditions of sale','Final terms, return policy and seller identity must be published by the operator before commercial launch.'],
-  ads: ['Interest-based advertising','Advertising settings and privacy disclosures must be confirmed before rollout.']
-};
-function InformationPage({title,description}) {return <section className="max-w-3xl mx-auto p-6 my-8 bg-white rounded-lg"><h1 className="text-2xl font-bold mb-4">{title}</h1><p className="leading-relaxed">{description}</p></section>;}
+const INFORMATION_ROUTES = ['about','science','press','affiliate','fulfillment','advertise','help','recalls','protection','conditions','ads'];
 export const AppRoutes = () => {
   return (
     <Suspense fallback={<p className="p-8 text-center" role="status">Loading MachoBeast…</p>}>
@@ -58,7 +46,7 @@ export const AppRoutes = () => {
           <Route path="admin" element={<AdminDashboardPage />} />
         </Route>
 
-        {Object.entries(informationPages).map(([path,[title,description]])=><Route key={path} path={path} element={<InformationPage title={title} description={description}/>}/>)}
+        {INFORMATION_ROUTES.map((path)=><Route key={path} path={path} element={<InformationPage pageKey={path}/>}/>)}
         {/* 404 Route */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
